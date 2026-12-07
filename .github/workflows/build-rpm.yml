@@ -7,8 +7,11 @@
 #   • el10 — EL10 ships no python3.11, which the pip-based Mason tools in the
 #            el8 build are compiled for, so it gets its own build (python3.12)
 #
-# Trigger it manually (Actions tab → "Build offline RPM" → Run workflow) or by
-# pushing a version tag (v*). The RPM lands in the run's artifacts; tag builds
+# Runs on every push to development and every pull request that touches what
+# goes into the payload (config, plugin lock, RPM scripts), so a change that
+# breaks the offline build is caught when it lands rather than at release
+# time. Also runs manually (Actions tab → "Build offline RPM" → Run workflow)
+# and on version tags (v*). The RPM lands in the run's artifacts; tag builds
 # also attach it to a GitHub Release.
 #
 # Action versions are pinned to the node20 generation deliberately: node20
@@ -20,7 +23,29 @@ name: Build offline RPM
 on:
   workflow_dispatch:
   push:
+    branches: [development]
     tags: ["v*"]
+    paths:
+      - "init.lua"
+      - "lazy-lock.json"
+      - "lua/**"
+      - "after/**"
+      - "rpm/**"
+      - ".github/workflows/build-rpm.yml"
+  pull_request:
+    paths:
+      - "init.lua"
+      - "lazy-lock.json"
+      - "lua/**"
+      - "after/**"
+      - "rpm/**"
+      - ".github/workflows/build-rpm.yml"
+
+# A newer push supersedes an in-flight build of the same branch; tag builds
+# are never cancelled.
+concurrency:
+  group: build-rpm-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: write # attach the RPM to releases on tag builds

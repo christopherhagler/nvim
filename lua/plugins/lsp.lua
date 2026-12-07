@@ -363,6 +363,29 @@ return {
         },
       })
 
+      -- YAML: same catalog as jsonls. yamlls's built-in schemaStore fetch is
+      -- switched off in favour of the copy bundled with schemastore.nvim, so
+      -- the file-pattern → schema mapping works offline (fetching the schema
+      -- bodies themselves still needs the network; offline, files simply get
+      -- no schema validation). Formatting stays with prettier (conform), so
+      -- there is one formatter per filetype; yamllint keeps style checks.
+      vim.lsp.config("yamlls", {
+        settings = {
+          yaml = {
+            schemaStore = { enable = false, url = "" },
+            schemas     = require("schemastore").yaml.schemas(),
+            validate    = true,
+            completion  = true,
+            hover       = true,
+            format      = { enable = false },
+            -- Key order carries no meaning in most YAML (k8s, compose, CI);
+            -- the default "keys are not ordered" warning is pure noise.
+            keyOrdering = false,
+          },
+          redhat = { telemetry = { enabled = false } },
+        },
+      })
+
       vim.lsp.config("lua_ls", {
         settings = {
           Lua = {

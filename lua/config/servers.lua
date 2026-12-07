@@ -14,6 +14,10 @@ return {
   "html",    -- HTML
   "cssls",   -- CSS
   "jsonls",  -- JSON (schemas from schemastore)
+  "yamlls",  -- YAML: schema validation, completion and hover from schemastore
+             -- (GitHub Actions, docker-compose, Kubernetes, …). Node-based.
+  "marksman", -- Markdown: heading/link navigation, link completion, rename,
+              -- broken-link diagnostics. Self-contained .NET binary.
   "lua_ls",  -- Lua (for editing this config)
   "bashls",  -- Bash/Shell (runs shellcheck itself)
   "matlab_ls", -- MATLAB (MathWorks' server; Node-based, so it runs on EL8).

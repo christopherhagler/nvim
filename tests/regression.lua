@@ -56,7 +56,10 @@ local function test()
 
   -- clangd resolves project flags before spawning, independently per client.
   package.loaded["blink.cmp"] = { get_lsp_capabilities = function() return {} end }
-  package.loaded["schemastore"] = { json = { schemas = function() return {} end } }
+  package.loaded["schemastore"] = {
+    json = { schemas = function() return {} end },
+    yaml = { schemas = function() return {} end },
+  }
   package.loaded["mason-lspconfig"] = { setup = function() end }
   local lsp = dofile(repo .. "/lua/plugins/lsp.lua")
   lsp[3].config()

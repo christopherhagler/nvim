@@ -16,7 +16,9 @@ return {
       -- but "fix all auto-fixable problems" becomes a code action on <leader>a
       -- instead of a diagnostic you have to fix by hand.)
       --
-      -- That leaves the two filetypes with no server at all.
+      -- Markdown and YAML do have servers (marksman, yamlls), but those check
+      -- structure — links, headings, schemas — not style, so the two style
+      -- linters below still earn their place.
       lint.linters_by_ft = {
         markdown = { "markdownlint" },
         yaml     = { "yamllint" },

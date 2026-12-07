@@ -389,6 +389,8 @@ LUA
   printf '#include <stdio.h>\nint main(void) { printf("hi\\n"); return 0; }\n' > "$testhome/smoke.c"
   printf 'x: int = 1\nprint(x)\n'                                              > "$testhome/smoke.py"
   printf '#!/usr/bin/env bash\necho "hello"\n'                                 > "$testhome/smoke.sh"
+  printf '# Smoke\n\nSee [below](#more).\n\n## More\n\n- item\n'                 > "$testhome/smoke.md"
+  printf 'name: smoke\nitems:\n  - one\n  - two\n'                               > "$testhome/smoke.yaml"
 
   if ! unshare -rn true 2>/dev/null; then
     [ "${SKIP_OFFLINE_NS:-0}" = "1" ] \
@@ -401,7 +403,7 @@ LUA
   fi
 
   local f
-  for f in smoke.c smoke.py smoke.sh; do
+  for f in smoke.c smoke.py smoke.sh smoke.md smoke.yaml; do
     "${runner[@]}" -i HOME="$testhome" USER="${USER:-builder}" TERM=dumb NVIM_OFFLINE=1 \
       PATH="$ROOT$PREFIX/bin:/usr/bin:/bin" \
       "$ROOT$PREFIX/nvim/bin/nvim" --headless "+e $testhome/$f" "+luafile $WORK/smoke.lua" \
@@ -427,7 +429,7 @@ LUA
   # carry absolute paths that only work once nvim-config-install has
   # relocated them. The LSP checks above never run any of these.
   local tool
-  for tool in clang-format black isort stylua yamllint cmake-format; do
+  for tool in clang-format black isort stylua yamllint cmake-format markdownlint prettier; do
     "${runner[@]}" -i HOME="$testhome" PATH="$ROOT$PREFIX/bin:/usr/bin:/bin" \
       "$testhome/.local/share/nvim/mason/bin/$tool" --version >/dev/null \
       || die "Offline smoke test: bundled $tool does not run after activation"

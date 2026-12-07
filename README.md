@@ -1,6 +1,6 @@
 # Neovim Configuration
 
-A Lua-based Neovim setup for C/C++, CUDA, Python, MATLAB, shell, and web development. Includes completion, language servers, formatting, project builds, debugging, tests, and Git integration.
+A Lua-based Neovim setup for C/C++, CUDA, Python, MATLAB, shell, and web development, plus Markdown and YAML editing. Includes completion, language servers, formatting, project builds, debugging, tests, and Git integration.
 
 ## Install
 
@@ -214,6 +214,7 @@ Stock Vim keys you will reach for daily. Yanks and deletes go to the system clip
 | `<leader>lb` / `<leader>lB` | Base / derived types, where the server supports them |
 | `<leader>li` / `<leader>lc` | Toggle inlay hints / run CodeLens, where the server supports them |
 | `<leader>lh` / `<leader>lg` | Switch source and header (clangd) / set up the compile database (C/C++/CUDA) |
+| `<leader>lm` | Toggle rendered Markdown view (Markdown) |
 
 ## Build and run
 
@@ -290,6 +291,35 @@ With MATLAB installed, code runs in the persistent session managed by the langua
 - `<leader>mh` shows help for the word under the cursor; `<leader>mw` lists workspace variables; `<leader>mp` reruns project path setup.
 
 Project paths load from a custom `matlab_setup` command, a script chosen with `:MatlabSetup path/to/script.m` (or `<leader>mP` in that script; remembered per project, `:MatlabSetup!` forgets it), a root `.prj`, or a root `startup.m` or `start.m`. Use `:MatlabSetup` to reload them and `:Matlab <code>` to evaluate code. Run MATLAB tests with `runtests` in the command window. Without MATLAB, Octave can run scripts; full language and debugging features require MATLAB.
+
+### Markdown
+
+Markdown renders in place: headings, tables, code blocks, checkboxes, callouts, and links are drawn over the text in Normal mode. The line under the cursor shows raw Markdown, and Insert mode shows the whole buffer raw, so you view and edit in the same window. It works over SSH and on offline installs.
+
+| Key | Action |
+| :--- | :--- |
+| `<leader>lm` | Toggle the rendered view for this buffer |
+| `gd` | Follow the link under the cursor (to a heading, or to another file and heading) |
+| `gr` | Find references to this heading |
+| `<leader>rn` | Rename a heading and update every link to it |
+| `<leader>fs` / `<leader>o` | Jump to a heading / outline of headings |
+| `<leader>lf` | Format with prettier (tables are aligned; prose is not rewrapped) |
+| `]s` / `[s` / `z=` / `zg` | Next / previous misspelling / suggest a fix / add the word to your dictionary |
+| `j` / `k` | Move by screen line through wrapped paragraphs (`5j` still moves five real lines) |
+
+Long lines wrap at word boundaries, and spell checking is on for prose only (code spans and fenced blocks are skipped; `:setlocal nospell` turns it off). Typing `[` or `(` inside a link offers completion of headings and files. `markdownlint` reports problems such as unlabeled code fences; line length is not checked. Trailing whitespace is kept on save, since two trailing spaces are a Markdown line break. Language server: `marksman`.
+
+### YAML
+
+`yamlls` validates and completes YAML against the [SchemaStore](https://www.schemastore.org) catalog, matching schemas by file name: GitHub Actions workflows, `docker-compose.yml`, `.gitlab-ci.yml`, Kubernetes manifests, Ansible, OpenAPI, and hundreds more. `K` shows a key's documentation, completion suggests keys and allowed values, and schema errors appear as diagnostics. `<leader>lf` formats with prettier; `yamllint` reports style problems (duplicate keys, bad indentation, syntax errors).
+
+For a file the catalog does not recognize, name its schema on the first line:
+
+```yaml
+# yaml-language-server: $schema=https://json.schemastore.org/chart.json
+```
+
+Schemas download on first use. On offline installs, YAML files get syntax checks, `yamllint`, and formatting, but no schema validation. A project `.yamllint` or `.markdownlint.*` file overrides the built-in lint rules.
 
 ## Claude Code
 
@@ -405,6 +435,8 @@ nvim
 ```
 
 Run `nvim-config-install` once per user. After upgrading the RPM, rerun it to activate the packaged configuration and tools.
+
+GitHub Actions builds both RPMs (EL8 and EL10) on every push to `development` and every pull request that changes the configuration, `lazy-lock.json`, or `rpm/`. A newer push cancels an older build of the same branch. Each build runs an offline smoke test in a network-isolated namespace: language server and treesitter for C, Python, shell, Markdown, and YAML, debugger configurations, and the bundled formatters and linters. The RPMs are kept as run artifacts for 30 days; pushing a `v*` tag also attaches them to a GitHub Release. The **Configuration checks** workflow runs `tests/run.sh` on every push.
 
 ## Customize and troubleshoot
 
