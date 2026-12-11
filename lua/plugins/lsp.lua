@@ -386,6 +386,14 @@ return {
         },
       })
 
+      -- marksman is a self-contained .NET binary; without libicu (absent on
+      -- minimal EL installs and containers) the .NET runtime aborts at
+      -- startup. Invariant globalization drops the ICU dependency, which
+      -- costs nothing for a Markdown server.
+      vim.lsp.config("marksman", {
+        cmd_env = { DOTNET_SYSTEM_GLOBALIZATION_INVARIANT = "1" },
+      })
+
       vim.lsp.config("lua_ls", {
         settings = {
           Lua = {
