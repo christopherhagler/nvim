@@ -23,7 +23,7 @@ The installer checks dependencies, backs up an existing config, and installs plu
 
 For a manual install, back up any existing `~/.config/nvim`, clone this repository there, and open Neovim. Tools install in the background on first launch.
 
-Additional tools depend on your projects: CMake **3.14+**, `bear` for Makefile compile databases, a C++ compiler for C++, CUDA toolkit for CUDA builds/debugging, MATLAB R2021b+ for full MATLAB support, and Bash **4+** for shell debugging. Install test frameworks in each project.
+Additional tools depend on your projects: CMake **3.14+**, `bear` for Makefile compile databases (bundled in the offline RPM), a C++ compiler for C++, CUDA toolkit for CUDA builds/debugging, MATLAB R2021b+ for full MATLAB support, and Bash **4+** for shell debugging. Install test frameworks in each project.
 
 On RHEL/Rocky 8, use a Neovim build compatible with glibc 2.28. On Linux ARM64, install `clangd` through the system package manager (`clang-tools-extra` on RHEL/Rocky).
 
@@ -425,7 +425,7 @@ Formatting is manual by default; `:FormatOnSave` toggles it for the session. Pro
 
 ## Offline install
 
-For air-gapped RHEL/Rocky, download an RPM from the **Build offline RPM** GitHub Actions workflow, or build one on a connected host with [`rpm/build-rpm.sh`](rpm/build-rpm.sh). Use the EL8 build for EL8/9 (requires Python 3.11), and the EL10 build for EL10 (requires Python 3.12).
+For air-gapped RHEL/Rocky, download an RPM from the **Build offline RPM** GitHub Actions workflow, or build one on a connected host with [`rpm/build-rpm.sh`](rpm/build-rpm.sh). Use the EL8 build for EL8/9 (requires Python 3.11), and the EL10 build for EL10 (requires Python 3.12). The RPM also bundles Node.js, ripgrep, and [Bear](https://github.com/rizsotto/Bear) for Make projects' `compile_commands.json`, so nothing else needs to be installed.
 
 ```bash
 sudo dnf install ./nvim-config-<version>-1.el8.x86_64.rpm
@@ -436,7 +436,7 @@ nvim
 
 Run `nvim-config-install` once per user. After upgrading the RPM, rerun it to activate the packaged configuration and tools.
 
-GitHub Actions builds both RPMs (EL8 and EL10) on every push to `development` and every pull request that changes the configuration, `lazy-lock.json`, or `rpm/`. A newer push cancels an older build of the same branch. Each build runs an offline smoke test in a network-isolated namespace: language server and treesitter for C, Python, shell, Markdown, and YAML, debugger configurations, and the bundled formatters and linters. The RPMs are kept as run artifacts for 30 days; pushing a `v*` tag also attaches them to a GitHub Release. The **Configuration checks** workflow runs `tests/run.sh` on every push.
+GitHub Actions builds both RPMs (EL8 and EL10) on every push to `development` and every pull request that changes the configuration, `lazy-lock.json`, or `rpm/`. A newer push cancels an older build of the same branch. Each build runs an offline smoke test in a network-isolated namespace: language server and treesitter for C, Python, shell, Markdown, and YAML, debugger configurations, the bundled formatters and linters, and Bear recording a compile. The RPMs are kept as run artifacts for 30 days; pushing a `v*` tag also attaches them to a GitHub Release. The **Configuration checks** workflow runs `tests/run.sh` on every push.
 
 ## Customize and troubleshoot
 

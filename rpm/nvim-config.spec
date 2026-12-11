@@ -21,7 +21,7 @@ Name:           nvim-config
 Version:        %{?pkg_version}%{!?pkg_version:1.0.0}
 Release:        1%{?dist}
 Summary:        Offline Neovim development environment (editor, plugins, LSP, DAP)
-License:        Apache-2.0 and MIT and various (bundled third-party tools)
+License:        Apache-2.0 and MIT and GPL-3.0-or-later and various (bundled third-party tools)
 URL:            https://github.com/christopherhagler/nvim
 AutoReqProv:    no
 
@@ -30,7 +30,8 @@ Requires:       %{?python_dep}%{!?python_dep:/usr/bin/python3.11}
 
 %description
 Self-contained Neovim setup for air-gapped RHEL / Rocky systems.
-Bundles Neovim (built against the build host's glibc), Node.js, ripgrep, the editor
+Bundles Neovim (built against the build host's glibc), Node.js, ripgrep, Bear
+(compile_commands.json for Make projects), the editor
 configuration, all plugins, compiled treesitter parsers, and every Mason
 tool (LSP servers, formatters, linters, debug adapters) — no network
 access required at any point after installation.

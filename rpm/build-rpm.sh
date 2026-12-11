@@ -13,8 +13,9 @@
 # python3.11, so it needs its own build, made on EL10 (python3.12).
 #
 # The RPM bundles everything an air-gapped box needs: Neovim (built from source
-# against EL8 glibc), Node.js, ripgrep, this config, all lazy.nvim plugins,
-# compiled treesitter parsers, and every Mason LSP/formatter/linter/debugger.
+# against EL8 glibc), Node.js, ripgrep, Bear (compile_commands.json for Make
+# projects), this config, all lazy.nvim plugins, compiled treesitter parsers,
+# and every Mason LSP/formatter/linter/debugger.
 # Target-side install:  dnf install ./nvim-config-*.rpm  then, per user,
 # run `nvim-config-install`.
 set -euo pipefail
@@ -24,6 +25,7 @@ NVIM_TAG="${NVIM_TAG:-v0.12.2}"
 NODE_VERSION="${NODE_VERSION:-22.17.0}"
 RG_VERSION="${RG_VERSION:-14.1.1}"
 TS_CLI_VERSION="${TS_CLI_VERSION:-0.26.9}"
+BEAR_VERSION="${BEAR_VERSION:-4.3.0}"
 PYTHON_BIN="${PYTHON_BIN:-}"             # debugpy venv python; default per EL major (preflight)
 
 PREFIX="/opt/nvim-config"
@@ -94,6 +96,18 @@ preflight() {
 }
 
 # ── Fetch / build components ───────────────────────────────────────────────────
+# Rust comes from rustup, not dnf: tree-sitter CLI v0.26.x needs Rust >= 1.84
+# and Bear 4 needs >= 1.90, both newer than EL8's packaged toolchain. Everything
+# stays under $WORK; nothing touches the host toolchain.
+ensure_rust() {
+  export RUSTUP_HOME="$WORK/rustup" CARGO_HOME="$WORK/cargo"
+  if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
+    curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
+      | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path \
+      || die "rustup install failed"
+  fi
+}
+
 fetch_tree_sitter_cli() {
   mkdir -p "$TOOLS"
   # python3 shim so Mason's debugpy venv is built with $PYTHON_BIN
@@ -105,16 +119,9 @@ fetch_tree_sitter_cli() {
   fi
 
   # The prebuilt GitHub release binaries link glibc 2.29+ and cannot run on
-  # EL8 (glibc 2.28) — build the CLI from source. Rust comes from rustup, not
-  # dnf: v0.26.x needs Rust >= 1.84, newer than EL8's packaged toolchain.
-  # Everything stays under $WORK; nothing touches the host toolchain.
+  # EL8 (glibc 2.28) — build the CLI from source.
   info "Building tree-sitter CLI $TS_CLI_VERSION from source (build-time only; prebuilts need newer glibc)..."
-  export RUSTUP_HOME="$WORK/rustup" CARGO_HOME="$WORK/cargo"
-  if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
-    curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
-      | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path \
-      || die "rustup install failed"
-  fi
+  ensure_rust
   "$CARGO_HOME/bin/cargo" install --locked tree-sitter-cli \
     --version "$TS_CLI_VERSION" --root "$WORK/cargo" \
     || die "cargo install tree-sitter-cli $TS_CLI_VERSION failed"
@@ -161,6 +168,53 @@ fetch_runtimes() {
   ln -sf ../node/bin/node "$ROOT$PREFIX/bin/node"
   ln -sf ../node/bin/npm  "$ROOT$PREFIX/bin/npm"
   ln -sf ../node/bin/npx  "$ROOT$PREFIX/bin/npx"
+}
+
+# Bear records the compiler calls of a real build into compile_commands.json, so
+# clangd works in Make projects (:CompileCommands runs it). EPEL is not reachable
+# from an air-gapped box, so it ships here. Upstream publishes no binaries, and
+# Bear 4 is Rust, so it is built from source against this host's glibc.
+#
+# Layout, under $PREFIX/bear:   bin/bear-driver  bin/bear-wrapper  lib/libexec.so
+# bear-driver finds the other two relative to its own resolved path
+# (/proc/self/exe), so $PREFIX/bin/bear is a plain relative symlink to it rather
+# than upstream's entry script, which hardcodes an absolute path — the tree
+# then also runs from the staging root, which the smoke test relies on.
+build_bear() {
+  local dest="$ROOT$PREFIX/bear"
+  if [ -x "$dest/bin/bear-driver" ]; then
+    ok "Bear already built — skipping ($("$dest/bin/bear-driver" --version))"
+  else
+    info "Building Bear $BEAR_VERSION from source (no upstream binaries)..."
+    ensure_rust
+    rm -rf "$WORK/bear-src"
+    git -c advice.detachedHead=false clone -q --depth 1 --branch "$BEAR_VERSION" \
+      https://github.com/rizsotto/Bear "$WORK/bear-src" || die "could not fetch Bear $BEAR_VERSION"
+    # INTERCEPT_LIBDIR is compiled into bear-driver and must match where
+    # libexec.so is installed below. The preload library links with the
+    # rust-lld that rustup bundles (GNU ld cannot), picked up automatically.
+    (cd "$WORK/bear-src" && INTERCEPT_LIBDIR=lib "$CARGO_HOME/bin/cargo" build --release --locked) \
+      || die "cargo build of Bear $BEAR_VERSION failed"
+    local out="$WORK/bear-src/target/release"
+    rm -rf "$dest"
+    install -D -m 0755 "$out/bear-driver"  "$dest/bin/bear-driver"
+    install -D -m 0755 "$out/bear-wrapper" "$dest/bin/bear-wrapper"
+    install -D -m 0755 "$out/libexec.so"   "$dest/lib/libexec.so"
+    install -D -m 0644 "$WORK/bear-src/COPYING" "$dest/COPYING"
+  fi
+  mkdir -p "$ROOT$PREFIX/bin"
+  ln -sf ../bear/bin/bear-driver "$ROOT$PREFIX/bin/bear"
+
+  # Same glibc-floor check as the Mason binaries; libexec.so in particular is
+  # injected into every compiler process the build starts.
+  local f
+  for f in "$dest/bin/bear-driver" "$dest/bin/bear-wrapper" "$dest/lib/libexec.so"; do
+    if ldd "$f" 2>&1 | grep -q "not found"; then
+      ldd "$f" 2>&1 | grep "not found" | sed 's/^/         /' >&2
+      die "bundled Bear cannot run on this host: ${f#"$ROOT"}"
+    fi
+  done
+  ok "Bear: $("$ROOT$PREFIX/bin/bear" --version)"
 }
 
 # ── Bake plugins, parsers, and Mason tools into a synthetic HOME ───────────────
@@ -436,7 +490,19 @@ LUA
   done
   ok "Offline smoke test: bundled formatters and linters run"
 
-  ok "Offline smoke test passed (LSP + treesitter + DAP + tools, zero network)"
+  # Bear through the $PREFIX/bin symlink, as :CompileCommands calls it: the
+  # preload library has to be found and actually see the compiler.
+  local bear_dir="$WORK/bear-smoke"
+  rm -rf "$bear_dir"; mkdir -p "$bear_dir"
+  cp "$testhome/smoke.c" "$bear_dir/"
+  (cd "$bear_dir" && "${runner[@]}" -i HOME="$testhome" PATH="$ROOT$PREFIX/bin:/usr/bin:/bin" \
+    bear -- cc -c smoke.c -o smoke.o) \
+    || die "Offline smoke test: bundled bear failed to run a build"
+  grep -q 'smoke\.c' "$bear_dir/compile_commands.json" 2>/dev/null \
+    || die "Offline smoke test: bear did not record the compiler call"
+  ok "Offline smoke test: bear records compile commands"
+
+  ok "Offline smoke test passed (LSP + treesitter + DAP + tools + bear, zero network)"
 }
 
 # ── Package ────────────────────────────────────────────────────────────────────
@@ -478,6 +544,7 @@ preflight
 fetch_tree_sitter_cli
 build_neovim
 fetch_runtimes
+build_bear
 bake_payload
 install_support_files
 smoke_test
